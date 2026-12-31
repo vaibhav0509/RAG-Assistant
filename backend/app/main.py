@@ -4,6 +4,7 @@ from fastapi.responses import JSONResponse
 
 from app.api.routes import documents, chat, collections, models, game, status, perf, agent, portfolio, eval, visualize, workflow, multi_agent
 from app.config import settings
+from app.services.llm import LLMError, active_model
 from app.services.rate_limiter import check_and_increment
 
 _RATE_LIMITED_PATHS = {
@@ -63,6 +64,11 @@ async def api_key_guard(request: Request, call_next):
     return await call_next(request)
 
 
+@app.exception_handler(LLMError)
+async def llm_error_handler(_: Request, exc: LLMError):
+    return JSONResponse(status_code=503, content={"detail": str(exc)})
+
+
 app.include_router(documents.router, prefix="/api/v1")
 app.include_router(chat.router, prefix="/api/v1")
 app.include_router(collections.router, prefix="/api/v1")
@@ -85,4 +91,4 @@ def root():
 
 @app.get("/health")
 def health():
-    return {"status": "healthy", "model": settings.ollama_model}
+    return {"status": "healthy", "model": active_model()}

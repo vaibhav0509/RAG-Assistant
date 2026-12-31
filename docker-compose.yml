@@ -9,11 +9,13 @@ services:
       - PORT=8000
       - CHROMA_PERSIST_DIR=/data/chroma
       - SQLITE_DIR=/data/sqlite
-      # LLM provider: set to "groq" and supply GROQ_API_KEY for cloud inference
+      # LLM provider: set to "openrouter" (free models) or "groq", with the matching API key, for cloud inference
       # Default is "ollama" — requires Ollama running on the host
       - LLM_PROVIDER=${LLM_PROVIDER:-ollama}
       - OLLAMA_BASE_URL=http://host.docker.internal:11434
       - OLLAMA_MODEL=${OLLAMA_MODEL:-granite4.1:8b}
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
+      - OPENROUTER_MODEL=${OPENROUTER_MODEL:-nvidia/nemotron-3-ultra-550b-a55b:free}
       - GROQ_API_KEY=${GROQ_API_KEY:-}
       - GROQ_MODEL=${GROQ_MODEL:-llama-3.3-70b-versatile}
       - API_KEY=${API_KEY:-enterprise-rag-secret}

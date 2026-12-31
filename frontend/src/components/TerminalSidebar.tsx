@@ -2,9 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Terminal, X, Trash2, Circle, BarChart2 } from "lucide-react";
 import { useProcess, ProcessEvent, EventTag, EventStatus } from "../context/ProcessContext";
-import { fetchPerfHistory, fetchPerfStats } from "../api/client";
-
-const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? "/api/v1";
+import { fetchPerfHistory, fetchPerfStats, SystemStatus } from "../api/client";
 
 // ─── terminal log ───────────────────────────────────────────────────────────
 
@@ -224,33 +222,12 @@ function PerfTab() {
   );
 }
 
-// ─── system status ──────────────────────────────────────────────────────────
-
-interface SystemStatus {
-  ollama: string; model: string; model_loaded: boolean;
-  vector_db: string; chroma_status: string; embedding_model: string;
-  collections: number; total_chunks: number;
-}
-
 // ─── main sidebar ──────────────────────────────────────────────────────────
 
-export function TerminalSidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function TerminalSidebar({ open, onClose, status: sysStatus }: { open: boolean; onClose: () => void; status: SystemStatus | null | undefined }) {
   const { events, clear } = useProcess();
   const bottomRef = useRef<HTMLDivElement>(null);
-  const [sysStatus, setSysStatus] = useState<SystemStatus | null>(null);
   const [activeTab, setActiveTab] = useState<"log" | "perf">("log");
-
-  useEffect(() => {
-    const fetchStatus = async () => {
-      try {
-        const res = await fetch(`${BASE}/status`, { headers: { "X-API-Key": "enterprise-rag-secret" } });
-        if (res.ok) setSysStatus(await res.json());
-      } catch { /* ignore */ }
-    };
-    fetchStatus();
-    const t = setInterval(fetchStatus, 8000);
-    return () => clearInterval(t);
-  }, []);
 
   useEffect(() => {
     if (activeTab === "log") bottomRef.current?.scrollIntoView({ behavior: "smooth" });

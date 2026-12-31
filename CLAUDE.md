@@ -11,7 +11,7 @@ LLM inference: **Ollama** (local, default) or **Groq** (cloud, set `LLM_PROVIDER
 ## Project location
 
 ```
-/Users/vaibhavmishra/Documents/personalGitHub/RAG-Assistant/
+/Users/vaibhavmishra/Documents/GitHub/RAG-Assistant/
 ```
 
 ## How to start the project
@@ -31,11 +31,10 @@ LLM_PROVIDER=groq GROQ_API_KEY=gsk_... docker compose up --build
 
 #### Backend
 ```bash
-cd /Users/vaibhavmishra/Documents/personalGitHub/RAG-Assistant/backend
-# Use the Desktop venv (where packages are actually installed):
-/Users/vaibhavmishra/Desktop/enterprise-rag/backend/.venv/bin/python3.14 -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+cd /Users/vaibhavmishra/Documents/GitHub/RAG-Assistant/backend
+python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt -r requirements-dev.txt   # first time only
+.venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
-- **Important**: The venv was created at `~/Desktop/enterprise-rag/backend/.venv` — that's where packages live even though the project is in `~/Documents/`. Always use the full Desktop path.
 - First startup is slow: sentence-transformers loads `all-MiniLM-L6-v2` weights (~22 MB).
 
 #### Frontend
@@ -55,7 +54,7 @@ Current model: `granite4.1:8b` (set in `backend/.env`).
 
 ### Running tests
 ```bash
-/Users/vaibhavmishra/Desktop/enterprise-rag/backend/.venv/bin/python3.14 -m pytest backend/tests/ -v
+cd backend && .venv/bin/python -m pytest tests -v
 ```
 39 tests across `test_chunking.py`, `test_helpers.py`, and `test_api.py`.
 
@@ -168,16 +167,18 @@ frontend/src/
 ├── App.tsx                       # Root — IconNav collapsible sidebar (desktop) + MobileNav scrollable bottom bar, all 10 tabs CSS-mounted, ProcessProvider
 ├── api/client.ts                 # All fetch calls — API key injected, streamChat(), streamAgent(), streamEval(), parsePortfolio(), fetchEmbeddingPoints(), inspectContext(), visualizeChunks()
 ├── context/ProcessContext.tsx    # Event bus for terminal monitor — useProcess() hook, log(tag, msg, status)
-├── hooks/useChat.ts              # Chat state — sendMessage(), clearMessages(), logs events to ProcessContext
+├── modules.ts                    # Tool names, groups, icons and accent colours — used by the nav and Home
+├── hooks/useChat.ts              # Chat state — sendMessage(), stop(), clearMessages(), logs events to ProcessContext
 ├── types/index.ts                # Message, Source types
 └── components/
-    ├── HomePage.tsx              # Welcome/home tab — hero, quick-start steps, 6 feature cards, backend troubleshooting footer
-    ├── Chat.tsx                  # Chat panel with RetrievalSelector + DocumentUpload
+    ├── HomePage.tsx              # Hero, real usage counts, tool cards, offline notice
+    ├── Chat.tsx                  # Three panels: settings (overlay below lg), conversation, RunInspector
+    ├── RunInspector.tsx          # Timings and passages for the latest answer (xl and up)
     ├── MessageList.tsx           # Message list with markdown rendering
     ├── DocumentUpload.tsx        # Drag-drop upload with chunking strategy picker
-    ├── RetrievalSelector.tsx     # Strategy dropdown + Top-K select
+    ├── RetrievalSelector.tsx     # Strategy, Top-K and re-rank controls in the chat settings panel
     ├── ModelSelector.tsx         # Ollama model dropdown (fetches /api/v1/models)
-    ├── Sidebar.tsx               # Collections list — only shown when Chat tab active, desktop only
+    ├── Sidebar.tsx               # Collections list inside the chat settings panel
     ├── TerminalSidebar.tsx       # Right panel — LOG tab + PERFORMANCE tab (320px, slides in)
     ├── AgentPage.tsx             # Agent tab — ReAct loop UI, MiniSpinner, ReAct explainer, step cards
     ├── PortfolioPage.tsx         # Portfolio tab — upload PDF → parse → template picker → animated portfolio
@@ -198,17 +199,16 @@ frontend/src/
 ### Layout architecture
 
 ```
-[IconNav 200px/60px slate-900] | [Sidebar? (chat+desktop only)] | [Tab panels — absolute inset-0, CSS invisible/pointer-events-none] | [TerminalSidebar 320px]
+[IconNav 232px/64px white] | [Tab panels — absolute inset-0, CSS invisible/pointer-events-none] | [TerminalSidebar 320px]
                                                                                     ↕
                                                               [MobileNav fixed bottom scrollable — md:hidden]
 ```
 
-- **Tab persistence**: All 10 tabs (including home) are always mounted. Inactive tabs use `invisible pointer-events-none` (not unmounted) to preserve state. **Exception**: `<ReactFlow>` inside WorkflowPage renders conditionally via `active` prop — React Flow's CSS sets `pointer-events: all` on nodes which overrides parent's `pointer-events: none`.
+- **Tab persistence**: The nine tools are always mounted; Home mounts only while visible. Inactive tabs use `invisible pointer-events-none` (not unmounted) to preserve state. **Exception**: `<ReactFlow>` inside WorkflowPage renders conditionally via `active` prop — React Flow's CSS sets `pointer-events: all` on nodes which overrides parent's `pointer-events: none`.
 - **Default tab**: `"home"` — app opens on the welcome page.
-- **Home navigation**: The Zap logo in the expanded sidebar (or ChevronRight button in collapsed sidebar) navigates to `"home"`.
-- **Collections Sidebar**: Conditionally rendered at App level — only when `tab === "chat"` AND on desktop.
-- **Mobile bottom nav**: `bg-slate-900` dark bar, horizontally scrollable (`overflow-x-auto`), `flex-none min-w-[64px]` per item. Active tab shows feature accent color + colored underline dot.
-- **Desktop sidebar nav**: `bg-slate-900`, 200px expanded (icon + label + hint) / 60px collapsed (icon only + tooltip). Collapsed logo slot becomes a `ChevronRight` expand button — no need to scroll to footer. Each tab has a unique accent color (`text-{color}` on icon, `border-{color}` left border when active). Active item: `bg-white/10 text-white` for clear contrast regardless of accent color.
+- **Design tokens**: CSS variables in `src/index.css`, exposed as Tailwind colours (`canvas`, `surface`, `line`, `ink`, `brand`). Use the `-700` shades from `modules.ts` for accent text; the brighter accents fail contrast on white.
+- **Navigation**: `IconNav` (desktop, starts collapsed below 1024px) and `MobileNav` both read `modules.ts`.
+- **Backend status**: `App` polls `/status` every 8s and passes it to the nav, Home and the monitor.
 - **App name**: "AI Studio" (updated from "RAG Assistant" everywhere including log messages).
 
 ### Key patterns
@@ -373,7 +373,7 @@ backend/tests/
 └── test_api.py        # 15 tests — API endpoints with mocked service calls
 ```
 
-Run: `/Users/vaibhavmishra/Desktop/enterprise-rag/backend/.venv/bin/python3.14 -m pytest backend/tests/ -v`
+Run: `cd backend && .venv/bin/python -m pytest tests -v`
 
 **conftest design**: `sentence_transformers` is patched in `sys.modules` at module level (before any app import) so no ML weights are downloaded. ChromaDB uses a real ephemeral store at `/tmp/ai_studio_test_chroma`. LLM calls (Groq) are mocked per-test with `unittest.mock.patch`.
 

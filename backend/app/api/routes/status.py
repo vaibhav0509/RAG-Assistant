@@ -2,6 +2,7 @@ from fastapi import APIRouter
 import ollama
 
 from app.config import settings
+from app.services.llm import active_model as current_model
 from app.services.vector_store import vector_store
 
 router = APIRouter(prefix="/status", tags=["status"])
@@ -10,10 +11,11 @@ router = APIRouter(prefix="/status", tags=["status"])
 @router.get("")
 async def system_status():
     # LLM provider status
-    if settings.llm_provider == "groq":
-        llm_status = "groq"
-        active_model = settings.groq_model
-        model_loaded = True  # Groq is always "ready"
+    if settings.llm_provider != "ollama":
+        has_key = bool(getattr(settings, f"{settings.llm_provider}_api_key", ""))
+        llm_status = settings.llm_provider if has_key else "no_api_key"
+        active_model = current_model()
+        model_loaded = has_key
     else:
         try:
             client = ollama.AsyncClient(host=settings.ollama_base_url)

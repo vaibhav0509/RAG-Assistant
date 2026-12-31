@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Database, Trash2, RefreshCw } from "lucide-react";
 import { Collection } from "../types";
 import { fetchCollections, deleteCollection } from "../api/client";
@@ -6,100 +6,79 @@ import { fetchCollections, deleteCollection } from "../api/client";
 interface Props {
   activeCollection: string;
   onSelectCollection: (name: string) => void;
+  /** Change this to reload the list, for example after an upload. */
+  refreshKey: number;
 }
 
-const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? "/api/v1";
-
-export function Sidebar({ activeCollection, onSelectCollection }: Props) {
+export function Sidebar({ activeCollection, onSelectCollection, refreshKey }: Props) {
   const [collections, setCollections] = useState<Collection[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [activeModel, setActiveModel] = useState<string>("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
+    setError("");
     try {
-      const data = await fetchCollections();
-      setCollections(data);
+      setCollections(await fetchCollections());
     } catch {
-      /* ignore */
+      setError("Couldn't load collections.");
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    load();
-    fetch(`${BASE}/status`, { headers: { "X-API-Key": "enterprise-rag-secret" } })
-      .then((r) => r.json())
-      .then((d) => { if (d.model) setActiveModel(d.model); })
-      .catch(() => {});
   }, []);
 
-  const handleDelete = async (name: string, e: React.MouseEvent) => {
-    e.stopPropagation();
+  useEffect(() => { load(); }, [load, refreshKey]);
+
+  const handleDelete = async (name: string) => {
     if (!confirm(`Delete collection "${name}"?`)) return;
-    await deleteCollection(name);
+    try {
+      await deleteCollection(name);
+    } catch {
+      setError(`Couldn't delete "${name}".`);
+      return;
+    }
     if (activeCollection === name) onSelectCollection("default");
     load();
   };
 
   return (
-    <aside className="w-64 bg-gray-900 text-white flex flex-col h-full">
-      <div className="p-4 border-b border-gray-700">
-        <h1 className="text-lg font-bold text-brand-500">RAG Assistant</h1>
-        <p className="text-xs text-gray-400 mt-1">
-          Powered by <span className="text-gray-300 font-medium">{activeModel || "…"}</span> + ChromaDB
-        </p>
+    <section>
+      <div className="flex items-center justify-between mb-1">
+        <h3 className="label">Collection</h3>
+        <button onClick={load} className="icon-btn" aria-label="Refresh collections">
+          <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
+        </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-3">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide">
-            Collections
-          </span>
+      {error && <p role="alert" className="text-sm text-red-700 mb-2">{error}</p>}
+      {loading && collections.length === 0 && <div className="h-[52px] rounded-lg bg-surface-2 animate-pulse" />}
+      {!loading && !error && collections.length === 0 && (
+        <p className="text-sm text-ink-2">No collections yet. Upload a document to create one.</p>
+      )}
+
+      {collections.map((col) => (
+        <div
+          key={col.name}
+          className={`flex items-center rounded-lg pr-1 transition-colors ${
+            activeCollection === col.name ? "bg-blue-50" : "hover:bg-surface-2"
+          }`}
+        >
           <button
-            onClick={load}
-            className="text-gray-400 hover:text-white transition-colors"
-            title="Refresh"
+            onClick={() => onSelectCollection(col.name)}
+            aria-pressed={activeCollection === col.name}
+            className="flex flex-1 min-w-0 items-center gap-2.5 px-2.5 py-2 text-left"
           >
-            <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
+            <Database size={15} className={`shrink-0 ${activeCollection === col.name ? "text-blue-700" : "text-ink-3"}`} />
+            <span className="min-w-0">
+              <span className="block text-sm font-medium truncate">{col.name}</span>
+              <span className="block text-xs text-ink-2">{col.document_count.toLocaleString()} chunks</span>
+            </span>
+          </button>
+          <button onClick={() => handleDelete(col.name)} className="icon-btn hover:text-red-700" aria-label={`Delete ${col.name}`}>
+            <Trash2 size={14} />
           </button>
         </div>
-
-        {collections.length === 0 && (
-          <p className="text-xs text-gray-500 mt-2">No collections yet. Upload documents.</p>
-        )}
-
-        {collections.map((col) => (
-          <div
-            key={col.name}
-            onClick={() => onSelectCollection(col.name)}
-            className={`flex items-center justify-between p-2 rounded-lg mb-1 cursor-pointer transition-colors ${
-              activeCollection === col.name
-                ? "bg-brand-600 text-white"
-                : "text-gray-300 hover:bg-gray-800"
-            }`}
-          >
-            <div className="flex items-center gap-2 min-w-0">
-              <Database size={14} className="shrink-0" />
-              <div className="min-w-0">
-                <p className="text-sm truncate">{col.name}</p>
-                <p className="text-xs opacity-70">{col.document_count} chunks</p>
-              </div>
-            </div>
-            <button
-              onClick={(e) => handleDelete(col.name, e)}
-              className="text-gray-500 hover:text-red-400 transition-colors shrink-0 ml-1"
-            >
-              <Trash2 size={13} />
-            </button>
-          </div>
-        ))}
-      </div>
-
-      <div className="p-3 border-t border-gray-700 text-xs text-gray-500">
-        Active: <span className="text-gray-300 font-medium">{activeCollection}</span>
-      </div>
-    </aside>
+      ))}
+    </section>
   );
 }

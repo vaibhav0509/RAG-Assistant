@@ -2,7 +2,7 @@ from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
-    # LLM provider: "ollama" (local) or "groq" (cloud)
+    # LLM provider: "ollama" (local), "openrouter" (cloud, free models only) or "groq" (cloud)
     llm_provider: str = "ollama"
 
     # Ollama (used when llm_provider=ollama)
@@ -12,6 +12,10 @@ class Settings(BaseSettings):
     # Groq (used when llm_provider=groq)
     groq_api_key: str = ""
     groq_model: str = "llama-3.1-8b-instant"
+
+    # OpenRouter (used when llm_provider=openrouter)
+    openrouter_api_key: str = ""
+    openrouter_model: str = "nvidia/nemotron-3-ultra-550b-a55b:free"
 
     # Vector store
     chroma_persist_dir: str = "./chroma_db"

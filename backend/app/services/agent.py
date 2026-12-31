@@ -7,6 +7,8 @@ Each iteration:
   3. Repeat until LLM emits Final Answer or max_iterations reached
 """
 
+import ast
+import operator
 import re
 from typing import AsyncGenerator, Optional
 
@@ -72,6 +74,32 @@ def _parse(text: str) -> dict:
     return {"type": "thought", "thought": text}
 
 
+# ─── calculator ───────────────────────────────────────────────────────────
+# Walks the parsed expression instead of using eval(): the input comes from a model that reads user and web text.
+
+_OPS = {
+    ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv,
+    ast.FloorDiv: operator.floordiv, ast.Mod: operator.mod, ast.Pow: operator.pow,
+    ast.USub: operator.neg, ast.UAdd: operator.pos,
+}
+
+
+def _calculate(expression: str) -> float:
+    def walk(node: ast.AST) -> float:
+        if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+            return node.value
+        if isinstance(node, ast.UnaryOp) and type(node.op) in _OPS:
+            return _OPS[type(node.op)](walk(node.operand))
+        if isinstance(node, ast.BinOp) and type(node.op) in _OPS:
+            left, right = walk(node.left), walk(node.right)
+            if isinstance(node.op, ast.Pow) and (abs(left) > 1e6 or abs(right) > 100):
+                raise ValueError("power is too large")
+            return _OPS[type(node.op)](left, right)
+        raise ValueError("only numbers and + - * / // % ** are supported")
+
+    return walk(ast.parse(expression.strip()[:500], mode="eval").body)
+
+
 # ─── tools ───────────────────────────────────────────────────────────────
 
 VALID_TOOLS = {"search_documents", "search_web", "calculate", "answer_directly"}
@@ -98,9 +126,7 @@ async def _run_tool(tool: str, tool_input: str, collection: str) -> str:
 
     elif tool == "calculate":
         try:
-            safe_globals = {"__builtins__": {}}
-            result = eval(tool_input, safe_globals, {})  # noqa: S307
-            return f"Result: {result}"
+            return f"Result: {_calculate(tool_input)}"
         except Exception as e:
             return f"Calculation error: {e}"
 
@@ -125,22 +151,11 @@ async def run_agent(
       {"type": "answer",      "content": str}
       {"type": "error",       "content": str}
     """
-    conversation: list[dict] = []
+    conversation: list[dict] = [{"role": "user", "content": f"Question: {question}"}]
     seen_calls: set[str] = set()
 
-    for iteration in range(MAX_ITERATIONS):
-        # Build messages
-        if iteration == 0:
-            user_content = f"Question: {question}"
-        else:
-            user_content = "Continue your reasoning based on the observation above."
-
-        messages = (
-            [{"role": "system", "content": SYSTEM_PROMPT}]
-            + conversation
-            + [{"role": "user", "content": user_content}]
-        )
-
+    for _ in range(MAX_ITERATIONS):
+        messages = [{"role": "system", "content": SYSTEM_PROMPT}] + conversation
         raw = await llm_complete(messages, model)
         parsed = _parse(raw)
 
