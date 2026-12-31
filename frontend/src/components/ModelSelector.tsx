@@ -28,7 +28,7 @@ export function ModelSelector({ value, onChange }: Props) {
 
   if (loading) {
     return (
-      <div className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 rounded-lg text-sm text-gray-400">
+      <div className="flex items-center gap-1.5 px-3 py-1.5 bg-surface-2 rounded-lg text-sm text-ink-3">
         <Cpu size={14} />
         <span>Loading…</span>
       </div>
@@ -37,7 +37,7 @@ export function ModelSelector({ value, onChange }: Props) {
 
   if (models.length === 0) {
     return (
-      <div className="flex items-center gap-1.5 px-3 py-1.5 bg-red-50 rounded-lg text-sm text-red-500">
+      <div className="flex items-center gap-1.5 px-3 py-1.5 bg-red-50 rounded-lg text-sm text-red-700">
         <Cpu size={14} />
         <span>No models found</span>
       </div>
@@ -47,21 +47,22 @@ export function ModelSelector({ value, onChange }: Props) {
   return (
     <div className="relative">
       <div className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center">
-        <Cpu size={14} className="text-gray-400" />
+        <Cpu size={14} className="text-ink-3" />
       </div>
       <select
+        aria-label="Model"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="appearance-none pl-7 pr-7 py-1.5 bg-gray-100 hover:bg-gray-200 border border-transparent hover:border-gray-300 rounded-lg text-sm text-gray-700 cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand-500 transition-colors"
+        className="appearance-none max-w-[170px] sm:max-w-[260px] truncate pl-8 pr-7 h-[34px] bg-surface hover:bg-surface-2 border border-line rounded-lg text-sm text-ink cursor-pointer transition-colors"
       >
         {models.map((m) => (
           <option key={m.name} value={m.name}>
-            {m.name} ({m.size_gb} GB)
+            {m.name}{m.size_gb > 0 && ` (${m.size_gb} GB)`}
           </option>
         ))}
       </select>
       <div className="pointer-events-none absolute inset-y-0 right-2 flex items-center">
-        <ChevronDown size={13} className="text-gray-400" />
+        <ChevronDown size={13} className="text-ink-3" />
       </div>
     </div>
   );

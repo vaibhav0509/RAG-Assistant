@@ -7,7 +7,7 @@ from fastapi.responses import StreamingResponse
 from app.models.schemas import ChatRequest, ChatResponse
 from app.services.retrieval import retrieve, RetrievalStrategy
 from app.services.reranker import rerank
-from app.services.llm import generate_answer, stream_answer
+from app.services.llm import LLMError, generate_answer, stream_answer
 from app.services.perf_db import init_perf_db, log_query
 from app.config import settings
 
@@ -50,9 +50,13 @@ async def chat(request: ChatRequest):
             t_llm = time.perf_counter()
             full_answer = ""
 
-            async for token in stream_answer(request.question, sources, history, request.model):
-                full_answer += token
-                yield f"data: {json.dumps({'token': token})}\n\n"
+            try:
+                async for token in stream_answer(request.question, sources, history, request.model):
+                    full_answer += token
+                    yield f"data: {json.dumps({'token': token})}\n\n"
+            except LLMError as exc:
+                yield f"data: {json.dumps({'error': str(exc)})}\n\n"
+                return
 
             llm_ms = int((time.perf_counter() - t_llm) * 1000)
             total_ms = int((time.perf_counter() - t_total) * 1000)

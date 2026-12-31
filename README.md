@@ -159,6 +159,9 @@ cd RAG-Assistant
 # With local Ollama running on your machine:
 docker compose up --build
 
+# Or with free OpenRouter models (no GPU, no Ollama needed):
+LLM_PROVIDER=openrouter OPENROUTER_API_KEY=sk-or-... docker compose up --build
+
 # Or with Groq (no GPU, no Ollama needed):
 LLM_PROVIDER=groq GROQ_API_KEY=gsk_... docker compose up --build
 ```
@@ -207,7 +210,11 @@ All configuration lives in `backend/.env`:
 ```env
 # LLM
 OLLAMA_MODEL=granite4.1:8b
-LLM_PROVIDER=ollama          # or: groq
+LLM_PROVIDER=ollama          # or: openrouter, groq
+
+# OpenRouter (optional — the server only allows free models)
+OPENROUTER_API_KEY=
+OPENROUTER_MODEL=nvidia/nemotron-3-ultra-550b-a55b:free
 
 # Groq (optional — no GPU needed)
 GROQ_API_KEY=

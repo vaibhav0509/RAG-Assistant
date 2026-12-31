@@ -4,13 +4,17 @@ from fastapi.responses import StreamingResponse
 
 from app.models.schemas import AgentRequest
 from app.services.agent import run_agent
+from app.services.llm import LLMError
 
 router = APIRouter()
 
 
 async def _event_stream(question: str, collection: str, model: str | None):
-    async for event in run_agent(question, collection, model):
-        yield f"data: {json.dumps(event)}\n\n"
+    try:
+        async for event in run_agent(question, collection, model):
+            yield f"data: {json.dumps(event)}\n\n"
+    except LLMError as exc:
+        yield f"data: {json.dumps({'type': 'error', 'content': str(exc)})}\n\n"
     yield "data: [DONE]\n\n"
 
 

@@ -9,7 +9,7 @@ backend/chroma_db/
 backend/*.db
 
 # Frontend
-frontend/node_modules/
+node_modules/
 frontend/dist/
 frontend/.env
 frontend/.env.*

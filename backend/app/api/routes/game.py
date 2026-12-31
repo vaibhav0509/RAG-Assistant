@@ -4,6 +4,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from typing import Optional, AsyncGenerator
 
+from app.services.llm import LLMError
 from app.services.question_generator import suggest_subtopics, generate_questions_streamed
 from app.services.game_db import (
     init_db, create_session, store_questions, record_answer, get_analysis, get_history
@@ -51,13 +52,17 @@ async def start_game(req: StartGameRequest):
 
         all_questions = []
 
-        async for status, questions in generate_questions_streamed(
-            req.topic, req.subtopic, valid_sources, req.collection, req.model
-        ):
-            if status == "status":
-                yield emit("status", {"message": questions})  # questions is a string here
-            elif status == "done":
-                all_questions = questions
+        try:
+            async for status, questions in generate_questions_streamed(
+                req.topic, req.subtopic, valid_sources, req.collection, req.model
+            ):
+                if status == "status":
+                    yield emit("status", {"message": questions})  # questions is a string here
+                elif status == "done":
+                    all_questions = questions
+        except LLMError as exc:
+            yield emit("error", {"message": str(exc)})
+            return
 
         if not all_questions:
             yield emit("error", {"message": "Could not generate questions. Try different sources or topic."})

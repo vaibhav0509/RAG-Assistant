@@ -16,6 +16,18 @@ const headers = () => ({
   "X-User-ID": getUserId(),
 });
 
+export interface SystemStatus {
+  ollama: string; model: string; model_loaded: boolean;
+  vector_db: string; chroma_status: string; embedding_model: string;
+  collections: number; total_chunks: number;
+}
+
+export async function fetchStatus() {
+  const res = await fetch(`${BASE}/status`, { headers: headers() });
+  if (!res.ok) throw new Error("Failed to fetch status");
+  return res.json() as Promise<SystemStatus>;
+}
+
 export async function fetchModels() {
   const res = await fetch(`${BASE}/models`, { headers: headers() });
   if (!res.ok) throw new Error("Failed to fetch models");
@@ -74,9 +86,11 @@ export async function* streamChat(
   retrieval_strategy: string = "naive",
   top_k: number = 5,
   use_reranker: boolean = false,
+  signal?: AbortSignal,
 ) {
   const res = await fetch(`${BASE}/chat`, {
     method: "POST",
+    signal,
     headers: headers(),
     body: JSON.stringify({ question, collection, history, stream: true, model, retrieval_strategy, top_k, use_reranker }),
   });
